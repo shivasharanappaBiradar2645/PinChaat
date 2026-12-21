@@ -20,6 +20,7 @@ export default function MapPinPicker({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const onPickRef = useRef(onPickCoordinates);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -29,14 +30,19 @@ export default function MapPinPicker({
   });
 
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    onPickRef.current = onPickCoordinates;
+  }, [onPickCoordinates]);
 
-    const map = L.map(mapContainerRef.current, {
+  // Initialize picker map once (avoid destroying map on parent input re-renders)
+  useEffect(() => {
+    const container = mapContainerRef.current;
+    if (!container || mapInstanceRef.current) return;
+
+    const map = L.map(container, {
       center: [initialLat, initialLng],
       zoom: 14,
     });
 
-    // OpenStreetMap Standard Tiles (100% Free & Open-Source)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -45,7 +51,7 @@ export default function MapPinPicker({
     const pinIcon = L.divIcon({
       className: 'picker-pin',
       html: `
-        <div class="cursor-grab size-8 bg-red-600 rounded-full border-2 border-white shadow-xl flex items-center justify-center text-white text-base">
+        <div class="cursor-grab size-8 bg-primary rounded-full border-2 border-white shadow-xl flex items-center justify-center text-white text-base">
           📍
         </div>
       `,
@@ -61,30 +67,52 @@ export default function MapPinPicker({
     markerRef.current = marker;
     mapInstanceRef.current = map;
 
-    // Handle marker drag
     marker.on('dragend', () => {
       const pos = marker.getLatLng();
       setCurrentCoords({ lat: pos.lat, lng: pos.lng });
-      onPickCoordinates(pos.lat, pos.lng);
+      onPickRef.current(pos.lat, pos.lng);
     });
 
-    // Handle map click
     map.on('click', (e: L.LeafletMouseEvent) => {
       const { lat, lng } = e.latlng;
       marker.setLatLng([lat, lng]);
       setCurrentCoords({ lat, lng });
-      onPickCoordinates(lat, lng);
+      onPickRef.current(lat, lng);
     });
 
+    const observer = new ResizeObserver(() => {
+      if (container.clientWidth > 0 && container.clientHeight > 0) {
+        map.invalidateSize({ animate: false });
+      }
+    });
+    observer.observe(container);
+    requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+
     return () => {
+      observer.disconnect();
       map.remove();
       mapInstanceRef.current = null;
+      markerRef.current = null;
     };
-  }, [initialLat, initialLng, onPickCoordinates]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Free Nominatim Geocoding
-  const handleAddressSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Sync pin when parent coordinates update (e.g. from Google Maps URL auto-detection)
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const marker = markerRef.current;
+    if (!map || !marker) return;
+
+    const current = marker.getLatLng();
+    if (Math.abs(current.lat - initialLat) > 0.00001 || Math.abs(current.lng - initialLng) > 0.00001) {
+      marker.setLatLng([initialLat, initialLng]);
+      map.setView([initialLat, initialLng], 16, { animate: true });
+      setCurrentCoords({ lat: initialLat, lng: initialLng });
+    }
+  }, [initialLat, initialLng]);
+
+  // Free Nominatim Geocoding (uses non-form controls so it never submits parent modal forms)
+  const handleAddressSearch = async () => {
     if (!searchQuery.trim()) return;
 
     setIsSearching(true);
@@ -102,7 +130,7 @@ export default function MapPinPicker({
           mapInstanceRef.current.setView([lat, lon], 16);
           markerRef.current.setLatLng([lat, lon]);
           setCurrentCoords({ lat, lng: lon });
-          onPickCoordinates(lat, lon, first.display_name);
+          onPickRef.current(lat, lon, first.display_name);
         }
       }
     } catch (err: unknown) {
@@ -114,26 +142,32 @@ export default function MapPinPicker({
 
   return (
     <div className="flex flex-col gap-3 w-full">
-      <form onSubmit={handleAddressSearch} className="flex gap-2">
+      <div className="flex gap-2" role="search">
         <Input
-          placeholder="Search street, area, or city (e.g. Connaught Place, Delhi)..."
+          placeholder="Search street, area, or city (e.g. Panjim, Goa)..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleAddressSearch();
+            }
+          }}
           className="text-sm"
         />
-        <Button type="submit" variant="secondary" size="sm" disabled={isSearching}>
-          <Search className="size-4 mr-1" />
+        <Button type="button" variant="secondary" size="sm" disabled={isSearching} onClick={handleAddressSearch}>
+          <Search data-icon="inline-start" />
           {isSearching ? 'Searching...' : 'Locate'}
         </Button>
-      </form>
+      </div>
 
-      <div className="relative w-full h-[260px] rounded-lg overflow-hidden border border-border">
+      <div className="relative isolate z-0 w-full h-[260px] rounded-lg overflow-hidden border border-border bg-muted">
         <div ref={mapContainerRef} className="w-full h-full" />
       </div>
 
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
         <span className="flex items-center gap-1">
-          <MapPin className="size-3 text-red-500" /> Click or drag the pin to set spot coordinates.
+          <MapPin className="size-3 text-primary" /> Tap or drag the pin to set spot coordinates.
         </span>
         <span className="font-mono bg-muted px-2 py-0.5 rounded">
           {currentCoords.lat.toFixed(4)}, {currentCoords.lng.toFixed(4)}

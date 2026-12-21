@@ -4,14 +4,14 @@ import { useState, useEffect, useTransition } from 'react';
 import Link from 'next/link';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
+import { Card } from '@/components/ui/card';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter } from '@/components/ui/drawer';
 import { DynamicFoodieMap } from '@/components/map/DynamicMap';
 import SearchBar from '@/components/search/SearchBar';
 import PlaceCard, { PlaceItem } from '@/components/places/PlaceCard';
 import ReviewModal from '@/components/places/ReviewModal';
 import SuggestPlaceModal from '@/components/places/SuggestPlaceModal';
+import ThemeToggle from '@/components/ThemeToggle';
 import {
   UtensilsCrossed,
   Map as MapIcon,
@@ -42,6 +42,8 @@ export default function HomePage() {
   const [isLocating, setIsLocating] = useState(false);
   const [rateLimitNotice, setRateLimitNotice] = useState<string | null>(null);
   const [activeTag, setActiveTag] = useState<string>('all');
+  const [searchMeta, setSearchMeta] = useState<{ query: string; mode: string; count: number } | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Track page view for daily unique visitor analytics
   useEffect(() => {
@@ -70,6 +72,9 @@ export default function HomePage() {
   // Filter by tag
   const handleTagFilter = (tag: string) => {
     setActiveTag(tag);
+    setSearchMeta(null);
+    setRateLimitNotice(null);
+    setSearchQuery('');
     if (tag === 'all') {
       setFilteredPlaces(places);
     } else {
@@ -83,9 +88,12 @@ export default function HomePage() {
   const handleSearch = (query: string, mode: 'semantic' | 'keyword') => {
     setRateLimitNotice(null);
     if (!query.trim()) {
+      setSearchMeta(null);
       handleTagFilter(activeTag);
       return;
     }
+
+    setActiveTag('all');
 
     startSearchTransition(async () => {
       try {
@@ -97,16 +105,64 @@ export default function HomePage() {
           return;
         }
 
-        if (data.results && data.results.length > 0) {
-          setFilteredPlaces(data.results);
-        } else {
-          setFilteredPlaces([]);
-        }
+        const results = Array.isArray(data.results) ? data.results : [];
+        setFilteredPlaces(results);
+        setSearchMeta({
+          query,
+          mode: data.mode || mode,
+          count: results.length,
+        });
       } catch (err: unknown) {
         console.error('Search error:', err);
       }
     });
   };
+
+  const handleClearSearch = () => {
+    setSearchMeta(null);
+    setRateLimitNotice(null);
+    setSearchQuery('');
+    handleTagFilter('all');
+  };
+
+  // Derive relevant craving chips from pinned spots when available
+  const dynamicSuggestions = (() => {
+    if (places.length === 0) return undefined;
+    const generic = new Set([
+      'street food', 'chaat', 'south indian', 'rolls', 'late-night',
+      'sweets', 'thali', 'fast food', 'cafe & snacks', 'breakfast',
+      'quick bites', 'budget friendly', 'budget bite', 'local favorite', 'snacks',
+    ]);
+    const picks: string[] = [];
+    const seen = new Set<string>();
+
+    for (const p of places) {
+      for (const r of p.reviews || []) {
+        for (const dish of r.must_try_dishes || []) {
+          const clean = dish.trim();
+          const key = clean.toLowerCase();
+          if (clean && !seen.has(key)) {
+            seen.add(key);
+            picks.push(clean.replace(/\b\w/g, (c) => c.toUpperCase()));
+          }
+          if (picks.length >= 4) break;
+        }
+        if (picks.length >= 4) break;
+      }
+      for (const tag of p.tags || []) {
+        const clean = tag.trim();
+        const key = clean.toLowerCase();
+        if (clean && !generic.has(key) && !seen.has(key)) {
+          seen.add(key);
+          picks.push(clean.replace(/\b\w/g, (c) => c.toUpperCase()));
+        }
+        if (picks.length >= 5) break;
+      }
+      if (picks.length >= 5) break;
+    }
+
+    return picks.length > 0 ? picks.slice(0, 5) : undefined;
+  })();
 
   // Calculate Haversine distance
   const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
@@ -166,16 +222,16 @@ export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-30 w-full bg-background/95 backdrop-blur-md border-b border-border/80">
+      <header className="sticky top-0 z-30 w-full bg-background/90 backdrop-blur-md border-b border-border">
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="size-8 rounded-lg bg-orange-600 flex items-center justify-center text-white shadow-xs">
+            <div className="size-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground shadow-xs">
               <UtensilsCrossed className="size-4" />
             </div>
             <div className="flex flex-col">
               <span className="font-extrabold text-base tracking-tight text-foreground flex items-center gap-1.5">
                 PinChaat
-                <Badge variant="secondary" className="text-[10px] uppercase font-semibold py-0 px-1.5 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300">
+                <Badge variant="secondary" className="text-[10px] uppercase font-semibold py-0 px-1.5 bg-accent text-accent-foreground">
                   AI Maps
                 </Badge>
               </span>
@@ -185,13 +241,15 @@ export default function HomePage() {
             </div>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <ThemeToggle />
+
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setIsSuggestModalOpen(true)}
-              className="text-xs gap-1.5 border-orange-200 hover:bg-orange-50 text-orange-700 dark:border-orange-900 dark:text-orange-300"
+              className="text-xs gap-1.5 border-primary/25 hover:bg-accent text-primary"
             >
               <PlusCircle data-icon="inline-start" />
               <span>Suggest Spot</span>
@@ -217,6 +275,9 @@ export default function HomePage() {
           isLoading={isSearching}
           isLocating={isLocating}
           rateLimitWarning={rateLimitNotice}
+          suggestions={dynamicSuggestions}
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
         />
 
         {/* Quick Filter Tag Bar */}
@@ -236,7 +297,7 @@ export default function HomePage() {
               variant={activeTag === tag.id ? 'default' : 'secondary'}
               onClick={() => handleTagFilter(tag.id)}
               className={`cursor-pointer whitespace-nowrap text-xs px-2.5 py-1 transition-colors ${
-                activeTag === tag.id ? 'bg-orange-600 hover:bg-orange-700 text-white' : 'hover:bg-muted'
+                activeTag === tag.id ? 'bg-primary hover:bg-primary/90 text-primary-foreground' : 'hover:bg-accent'
               }`}
             >
               {tag.label}
@@ -245,13 +306,13 @@ export default function HomePage() {
         </div>
 
         {/* Mobile View Toggle Switch (Only visible on screens < lg) */}
-        <div className="lg:hidden flex items-center justify-between p-1 bg-muted/60 rounded-lg border border-border text-xs">
+        <div className="lg:hidden flex items-center justify-between p-1 bg-muted/70 rounded-lg border border-border text-xs">
           <Button
             type="button"
             variant={mobileView === 'list' ? 'default' : 'ghost'}
             size="sm"
             onClick={() => setMobileView('list')}
-            className={`flex-1 text-xs gap-1.5 ${mobileView === 'list' ? 'bg-orange-600 text-white' : ''}`}
+            className={`flex-1 text-xs gap-1.5 ${mobileView === 'list' ? 'bg-primary text-primary-foreground' : ''}`}
           >
             <ListIcon data-icon="inline-start" />
             <span>List ({filteredPlaces.length})</span>
@@ -261,7 +322,7 @@ export default function HomePage() {
             variant={mobileView === 'map' ? 'default' : 'ghost'}
             size="sm"
             onClick={() => setMobileView('map')}
-            className={`flex-1 text-xs gap-1.5 ${mobileView === 'map' ? 'bg-orange-600 text-white' : ''}`}
+            className={`flex-1 text-xs gap-1.5 ${mobileView === 'map' ? 'bg-primary text-primary-foreground' : ''}`}
           >
             <MapIcon data-icon="inline-start" />
             <span>Map View</span>
@@ -276,8 +337,28 @@ export default function HomePage() {
               mobileView === 'map' ? 'hidden lg:flex' : 'flex'
             }`}
           >
-            <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-              <span>Showing {filteredPlaces.length} foodie recommendations</span>
+            <div className="flex items-center justify-between text-xs text-muted-foreground px-1 flex-wrap gap-2">
+              {searchMeta ? (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span>
+                    Showing <strong className="text-foreground">{searchMeta.count}</strong>{' '}
+                    {searchMeta.count === 1 ? 'match' : 'matches'} for{' '}
+                    <strong className="text-foreground">&ldquo;{searchMeta.query}&rdquo;</strong>{' '}
+                    <span className="text-[11px]">
+                      ({searchMeta.mode === 'semantic' ? 'AI Cravings' : searchMeta.mode === 'keyword-fallback' ? 'Keyword Fallback' : 'Keyword & Tags'})
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="text-primary hover:underline font-medium"
+                  >
+                    Clear search
+                  </button>
+                </div>
+              ) : (
+                <span>Showing {filteredPlaces.length} foodie recommendations</span>
+              )}
               {userLocation && (
                 <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400 font-medium">
                   <Navigation className="size-3" /> Sorted by proximity
@@ -301,7 +382,7 @@ export default function HomePage() {
                 <Button
                   size="sm"
                   onClick={() => setIsSuggestModalOpen(true)}
-                  className="bg-orange-600 hover:bg-orange-700 text-white text-xs gap-1.5"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs gap-1.5"
                 >
                   <PlusCircle data-icon="inline-start" />
                   Suggest this Spot
@@ -327,7 +408,7 @@ export default function HomePage() {
 
           {/* Map Column (Desktop: 5 cols, Mobile: depends on toggle) */}
           <section
-            className={`lg:col-span-5 h-[450px] lg:h-[calc(100vh-180px)] lg:sticky lg:top-20 ${
+            className={`lg:col-span-5 h-[calc(100dvh-260px)] min-h-[380px] lg:h-[calc(100vh-180px)] lg:sticky lg:top-20 ${
               mobileView === 'list' ? 'hidden lg:block' : 'block'
             }`}
           >
@@ -345,7 +426,7 @@ export default function HomePage() {
 
       {/* Mobile Drawer (Bottom Sheet) when a place is tapped on the map */}
       <Drawer open={isMobileDrawerOpen} onOpenChange={setIsMobileDrawerOpen}>
-        <DrawerContent className="p-4 flex flex-col gap-3">
+        <DrawerContent className="p-4 flex flex-col gap-3 max-h-[85dvh] overflow-y-auto">
           {selectedPlace && (
             <>
               <DrawerHeader className="p-0 text-left">
@@ -361,8 +442,8 @@ export default function HomePage() {
               )}
 
               {selectedPlace.summary && (
-                <div className="p-2.5 rounded-lg bg-orange-50 dark:bg-orange-950/20 border border-orange-100 text-xs">
-                  <div className="flex items-center gap-1 font-semibold text-orange-700 dark:text-orange-400 mb-0.5 text-[11px]">
+                <div className="p-2.5 rounded-lg bg-accent/55 border border-primary/15 text-xs">
+                  <div className="flex items-center gap-1 font-semibold text-primary mb-0.5 text-[11px]">
                     <Sparkles className="size-3" /> Community Foodie Summary
                   </div>
                   {selectedPlace.summary}
@@ -381,7 +462,7 @@ export default function HomePage() {
                         <span className="font-semibold text-foreground">{r.author_name || 'Anonymous'}</span>
                         <span className="text-amber-500 font-bold">{r.rating} ★</span>
                       </div>
-                      <p className="italic text-foreground/80 leading-relaxed">"{r.content}"</p>
+                      <p className="italic text-foreground/80 leading-relaxed">&ldquo;{r.content}&rdquo;</p>
                       {r.must_try_dishes && r.must_try_dishes.length > 0 && (
                         <span className="text-[10px] text-muted-foreground">
                           Picks: {r.must_try_dishes.join(', ')}
@@ -417,7 +498,7 @@ export default function HomePage() {
                     setIsMobileDrawerOpen(false);
                     setIsReviewModalOpen(true);
                   }}
-                  className="flex-1 text-xs bg-orange-600 hover:bg-orange-700 text-white gap-1"
+                  className="flex-1 text-xs bg-primary hover:bg-primary/90 text-primary-foreground gap-1"
                 >
                   <MessageSquarePlus data-icon="inline-start" />
                   Review Spot

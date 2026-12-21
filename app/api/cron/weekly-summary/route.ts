@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { generatePlaceProfile, FLASH_MODEL } from '@/lib/gemini';
+import { syncPlaceEmbedding } from '@/lib/place-embedding';
 
 export async function GET(request: NextRequest) {
   // 1. Verify Vercel Cron Secret, Bearer Token, or Admin Access Token
@@ -106,6 +107,8 @@ export async function GET(request: NextRequest) {
           updated_at: new Date().toISOString(),
         })
         .eq('id', place.id);
+
+      await syncPlaceEmbedding(supabase, place.id, newProfile.id);
 
       summaryReport.push({
         placeId: place.id,

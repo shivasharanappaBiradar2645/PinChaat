@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
+import { syncPlaceEmbedding } from '@/lib/place-embedding';
+import { filterApprovedReviews, PLACE_WITH_REVIEWS_SELECT, RawPlaceRow } from '@/lib/search-utils';
 
 function verifyAdmin(request: NextRequest): boolean {
   const token = request.headers.get('x-admin-token') || request.cookies.get('admin_token')?.value;
@@ -7,11 +9,11 @@ function verifyAdmin(request: NextRequest): boolean {
   return !!token && token === expected;
 }
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const supabase = getServiceRoleClient();
   const { data: places, error } = await supabase
     .from('places')
-    .select('*, reviews(id, author_name, rating, content, must_try_dishes, price_paid, status, created_at)')
+    .select(PLACE_WITH_REVIEWS_SELECT)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -19,9 +21,9 @@ export async function GET(request: NextRequest) {
   }
 
   // Filter out pending/rejected reviews from the public response so only approved reviews are shown
-  const sanitizedPlaces = (places || []).map((p) => ({
+  const sanitizedPlaces = ((places || []) as unknown as RawPlaceRow[]).map((p) => ({
     ...p,
-    reviews: (p.reviews || []).filter((r: { status: string }) => r.status === 'approved'),
+    reviews: filterApprovedReviews(p.reviews),
   }));
 
   return NextResponse.json({ places: sanitizedPlaces });
@@ -76,6 +78,8 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) throw error;
+
+    await syncPlaceEmbedding(supabase, place.id);
 
     return NextResponse.json({ success: true, place });
   } catch (err: unknown) {

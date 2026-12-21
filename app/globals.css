@@ -8,9 +8,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-geist-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -50,72 +50,74 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* Warm culinary parchment & spiced saffron palette */
+  --background: oklch(0.988 0.008 75);
+  --foreground: oklch(0.195 0.022 45);
+  --card: oklch(1 0.003 75);
+  --card-foreground: oklch(0.195 0.022 45);
+  --popover: oklch(1 0.004 75);
+  --popover-foreground: oklch(0.195 0.022 45);
+  --primary: oklch(0.59 0.195 38);
+  --primary-foreground: oklch(0.99 0.005 75);
+  --secondary: oklch(0.955 0.022 72);
+  --secondary-foreground: oklch(0.28 0.035 45);
+  --muted: oklch(0.952 0.014 72);
+  --muted-foreground: oklch(0.47 0.026 52);
+  --accent: oklch(0.942 0.038 62);
+  --accent-foreground: oklch(0.26 0.045 42);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: oklch(0.905 0.016 70);
+  --input: oklch(0.905 0.016 70);
+  --ring: oklch(0.62 0.18 40);
+  --chart-1: oklch(0.62 0.19 38);
+  --chart-2: oklch(0.72 0.16 65);
+  --chart-3: oklch(0.55 0.13 150);
+  --chart-4: oklch(0.48 0.08 45);
+  --chart-5: oklch(0.36 0.04 45);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.98 0.01 75);
+  --sidebar-foreground: oklch(0.195 0.022 45);
+  --sidebar-primary: oklch(0.59 0.195 38);
+  --sidebar-primary-foreground: oklch(0.99 0.005 75);
+  --sidebar-accent: oklch(0.942 0.038 62);
+  --sidebar-accent-foreground: oklch(0.26 0.045 42);
+  --sidebar-border: oklch(0.905 0.016 70);
+  --sidebar-ring: oklch(0.62 0.18 40);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  /* Warm espresso & glowing saffron dark mode */
+  --background: oklch(0.155 0.014 45);
+  --foreground: oklch(0.965 0.01 75);
+  --card: oklch(0.205 0.018 45);
+  --card-foreground: oklch(0.965 0.01 75);
+  --popover: oklch(0.215 0.018 45);
+  --popover-foreground: oklch(0.965 0.01 75);
+  --primary: oklch(0.68 0.185 42);
+  --primary-foreground: oklch(0.14 0.02 40);
+  --secondary: oklch(0.265 0.022 48);
+  --secondary-foreground: oklch(0.95 0.012 75);
+  --muted: oklch(0.25 0.018 48);
+  --muted-foreground: oklch(0.71 0.02 65);
+  --accent: oklch(0.29 0.038 48);
+  --accent-foreground: oklch(0.97 0.015 70);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --border: oklch(1 0.02 65 / 12%);
+  --input: oklch(1 0.02 65 / 16%);
+  --ring: oklch(0.68 0.185 42);
+  --chart-1: oklch(0.68 0.185 42);
+  --chart-2: oklch(0.75 0.15 70);
+  --chart-3: oklch(0.62 0.14 155);
+  --chart-4: oklch(0.55 0.08 45);
+  --chart-5: oklch(0.45 0.04 45);
+  --sidebar: oklch(0.19 0.016 45);
+  --sidebar-foreground: oklch(0.965 0.01 75);
+  --sidebar-primary: oklch(0.68 0.185 42);
+  --sidebar-primary-foreground: oklch(0.14 0.02 40);
+  --sidebar-accent: oklch(0.29 0.038 48);
+  --sidebar-accent-foreground: oklch(0.97 0.015 70);
+  --sidebar-border: oklch(1 0.02 65 / 12%);
+  --sidebar-ring: oklch(0.68 0.185 42);
 }
 
 @layer base {
@@ -128,4 +130,52 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Hide horizontal scrollbar on filter chips while keeping swipe smooth */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Theme-matched Leaflet controls and popups */
+.leaflet-container {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background: var(--muted);
+}
+
+.leaflet-control-zoom {
+  border: 1px solid var(--border) !important;
+  border-radius: 0.65rem !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.1) !important;
+}
+
+.leaflet-control-zoom a {
+  background-color: var(--card) !important;
+  color: var(--foreground) !important;
+  border-bottom-color: var(--border) !important;
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  font-size: 16px !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: var(--accent) !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--card) !important;
+  color: var(--card-foreground) !important;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 25px rgb(0 0 0 / 0.14) !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 0.75rem !important;
 }

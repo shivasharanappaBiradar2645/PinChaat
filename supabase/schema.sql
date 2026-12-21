@@ -29,9 +29,15 @@ CREATE TABLE IF NOT EXISTS pinchaat.places (
   cover_image_url TEXT,
   view_count INT DEFAULT 0,
   latest_profile_id UUID,
+  embedding VECTOR(768),
+  embedding_model TEXT DEFAULT 'gemini-embedding-2',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Index for place vector cosine similarity search
+CREATE INDEX IF NOT EXISTS places_embedding_idx ON pinchaat.places
+USING hnsw (embedding vector_cosine_ops);
 
 -- ----------------------------------------------------------------
 -- 4. Place Suggestions Table (Community suggestions with status)
@@ -69,10 +75,9 @@ CREATE TABLE IF NOT EXISTS pinchaat.reviews (
   approved_at TIMESTAMPTZ
 );
 
--- Index for vector cosine similarity search
-CREATE INDEX IF NOT EXISTS reviews_embedding_idx ON pinchaat.reviews 
-USING ivfflat (embedding vector_cosine_ops)
-WITH (lists = 100);
+-- Index for vector cosine similarity search (HNSW works accurately at all table sizes)
+CREATE INDEX IF NOT EXISTS reviews_embedding_idx ON pinchaat.reviews
+USING hnsw (embedding vector_cosine_ops);
 
 -- ----------------------------------------------------------------
 -- 6. Place Profiles Table (Versioned AI Summaries)
@@ -92,6 +97,9 @@ CREATE TABLE IF NOT EXISTS pinchaat.place_profiles (
   embedding_model TEXT DEFAULT 'gemini-embedding-2',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS place_profiles_embedding_idx ON pinchaat.place_profiles
+USING hnsw (embedding vector_cosine_ops);
 
 -- ----------------------------------------------------------------
 -- 7. Rate Limits Table & Atomic Procedure (Postgres-Backed)
@@ -185,11 +193,11 @@ REVOKE EXECUTE ON FUNCTION pinchaat.cleanup_old_search_logs(INT) FROM PUBLIC, an
 GRANT EXECUTE ON FUNCTION pinchaat.cleanup_old_search_logs(INT) TO service_role;
 
 -- ----------------------------------------------------------------
--- 9. Hardened Vector Match Function (SECURITY DEFINER)
+-- 9. Hardened Vector Match Functions (SECURITY DEFINER)
 -- ----------------------------------------------------------------
 CREATE OR REPLACE FUNCTION pinchaat.match_reviews(
   query_embedding VECTOR(768),
-  match_threshold FLOAT DEFAULT 0.5,
+  match_threshold FLOAT DEFAULT 0.55,
   match_count INT DEFAULT 10
 )
 RETURNS TABLE (
@@ -229,6 +237,41 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION pinchaat.match_reviews(VECTOR(768), FLOAT, INT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION pinchaat.match_reviews(VECTOR(768), FLOAT, INT) TO service_role;
+
+CREATE OR REPLACE FUNCTION pinchaat.match_places(
+  query_embedding VECTOR(768),
+  match_threshold FLOAT DEFAULT 0.55,
+  match_count INT DEFAULT 15
+)
+RETURNS TABLE (
+  place_id UUID,
+  name TEXT,
+  similarity FLOAT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pinchaat, public, extensions, pg_temp
+AS $$
+DECLARE
+  v_limit INT;
+BEGIN
+  v_limit := LEAST(COALESCE(match_count, 15), 50);
+
+  RETURN QUERY
+  SELECT
+    p.id,
+    p.name,
+    (1 - (p.embedding <=> query_embedding))::FLOAT AS similarity
+  FROM pinchaat.places p
+  WHERE p.embedding IS NOT NULL
+    AND (1 - (p.embedding <=> query_embedding)) > match_threshold
+  ORDER BY similarity DESC
+  LIMIT v_limit;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION pinchaat.match_places(VECTOR(768), FLOAT, INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION pinchaat.match_places(VECTOR(768), FLOAT, INT) TO service_role;
 
 -- ----------------------------------------------------------------
 -- 10. Row Level Security (RLS) Policies

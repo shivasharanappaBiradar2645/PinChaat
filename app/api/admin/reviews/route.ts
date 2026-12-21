@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
-import { getEmbedding } from '@/lib/gemini';
+import { buildReviewEmbeddingText, getEmbedding } from '@/lib/gemini';
+import { syncPlaceEmbedding } from '@/lib/place-embedding';
 
 function verifyAdmin(request: NextRequest): boolean {
   const token = request.headers.get('x-admin-token') || request.cookies.get('admin_token')?.value;
@@ -63,8 +64,15 @@ export async function PATCH(request: NextRequest) {
     }
 
     const placeName = review.places?.name || 'Local Spot';
-    const dishesText = (review.must_try_dishes || []).join(', ');
-    const embedText = `Place: ${placeName}. Must-try items: ${dishesText || 'N/A'}. Price: ${review.price_paid ? '₹' + review.price_paid : 'N/A'}. Patrons Review: ${review.content}`;
+    const embedText = buildReviewEmbeddingText(
+      placeName,
+      {
+        content: review.content,
+        must_try_dishes: review.must_try_dishes,
+        price_paid: review.price_paid,
+      },
+      review.places?.tags
+    );
 
     // Generate vector embedding with taskType: 'RETRIEVAL_DOCUMENT' & 768 dimensions
     const { embedding, model } = await getEmbedding(embedText, 'RETRIEVAL_DOCUMENT');
@@ -80,6 +88,8 @@ export async function PATCH(request: NextRequest) {
       .eq('id', review_id);
 
     if (updateErr) throw updateErr;
+
+    await syncPlaceEmbedding(supabase, review.place_id);
 
     return NextResponse.json({
       success: true,

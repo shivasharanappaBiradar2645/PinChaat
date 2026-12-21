@@ -19,16 +19,19 @@ export const metadata: Metadata = {
   },
   description:
     "Curated, community-driven foodie spot discovery powered by Google Gemini semantic cravings search and OpenStreetMap.",
-  keywords: ["foodie", "street food", "chaat", "restaurant reviews", "semantic search", "delhi food", "maps"],
+  keywords: ["foodie", "street food", "chaat", "restaurant reviews", "semantic search", "local eats", "maps"],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
+        {children}
+      </body>
     </html>
   );
 }

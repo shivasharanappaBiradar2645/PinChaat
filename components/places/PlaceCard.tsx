@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import {
   MapPin,
   ExternalLink,
@@ -41,6 +40,7 @@ export interface PlaceItem {
   tags?: string[] | null;
   distanceKm?: number;
   relevanceScore?: number;
+  matchReason?: string;
   reviews?: ReviewItem[];
   matchedReviews?: Array<{
     content: string;
@@ -77,10 +77,10 @@ export default function PlaceCard({
   return (
     <Card
       onClick={onSelect}
-      className={`cursor-pointer transition-all duration-200 border ${
+      className={`cursor-pointer transition-all duration-200 border bg-card ${
         isSelected
-          ? 'border-orange-500 shadow-md ring-2 ring-orange-200 dark:ring-orange-950'
-          : 'border-border hover:border-orange-300 dark:hover:border-orange-800 shadow-xs'
+          ? 'border-primary shadow-md ring-2 ring-primary/20'
+          : 'border-border hover:border-primary/40 shadow-xs'
       }`}
     >
       <CardContent className="p-4 flex flex-col gap-3">
@@ -125,20 +125,31 @@ export default function PlaceCard({
 
         {/* AI Rolling Summary */}
         {place.summary && (
-          <div className="p-2.5 rounded-lg bg-orange-50/60 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/40 text-xs text-foreground/90 leading-relaxed">
-            <div className="flex items-center gap-1 font-semibold text-orange-700 dark:text-orange-400 mb-1 text-[11px]">
+          <div className="p-2.5 rounded-lg bg-accent/55 border border-primary/15 text-xs text-foreground/90 leading-relaxed">
+            <div className="flex items-center gap-1 font-semibold text-primary mb-1 text-[11px]">
               <Sparkles className="size-3" /> Community Foodie Summary
             </div>
             {place.summary}
           </div>
         )}
 
+        {/* Semantic / Keyword Match Reason */}
+        {place.matchReason && (
+          <div className="p-2 rounded-md bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/40 text-xs flex items-start gap-1.5">
+            <Sparkles className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-foreground/90 leading-snug">
+              <span className="font-semibold text-amber-800 dark:text-amber-300">Why it matches: </span>
+              {place.matchReason}
+            </div>
+          </div>
+        )}
+
         {/* Semantic Match Excerpt (if applicable) */}
         {place.matchedReviews && place.matchedReviews.length > 0 && (
-          <div className="p-2 rounded-md bg-amber-50/50 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/30 text-xs">
-            <span className="font-medium text-amber-700 dark:text-amber-400">Top matched review: </span>
+          <div className="p-2 rounded-md bg-secondary/70 border border-border text-xs">
+            <span className="font-medium text-primary">Top matched review: </span>
             <span className="italic text-muted-foreground">
-              "{place.matchedReviews[0].content.slice(0, 110)}..."
+              &ldquo;{place.matchedReviews[0].content.slice(0, 110)}...&rdquo;
             </span>
             {place.matchedReviews[0].must_try_dishes && place.matchedReviews[0].must_try_dishes.length > 0 && (
               <div className="mt-1 text-[11px] text-foreground/80">
@@ -169,7 +180,7 @@ export default function PlaceCard({
                 e.stopPropagation();
                 setShowReviews(!showReviews);
               }}
-              className="flex items-center justify-between w-full text-xs font-semibold text-orange-700 dark:text-orange-400 hover:underline py-0.5"
+              className="flex items-center justify-between w-full text-xs font-semibold text-primary hover:underline py-0.5"
             >
               <span>Patron Reviews ({reviewCount})</span>
               {showReviews ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
@@ -193,7 +204,7 @@ export default function PlaceCard({
                       </div>
                     </div>
 
-                    <p className="text-foreground/90 leading-relaxed italic">"{rev.content}"</p>
+                    <p className="text-foreground/90 leading-relaxed italic">&ldquo;{rev.content}&rdquo;</p>
 
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 flex-wrap gap-1">
                       {rev.must_try_dishes && rev.must_try_dishes.length > 0 && (
@@ -251,7 +262,7 @@ export default function PlaceCard({
                 e.stopPropagation();
                 onOpenReviewModal(place);
               }}
-              className="gap-1 border-orange-200 hover:bg-orange-50 text-orange-700 dark:border-orange-900 dark:text-orange-400"
+              className="gap-1 border-primary/25 hover:bg-accent text-primary"
             >
               <MessageSquarePlus data-icon="inline-start" />
               Review

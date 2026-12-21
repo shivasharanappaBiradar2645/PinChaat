@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { checkSubmissionRateLimit } from '@/lib/rate-limit';
-import { getEmbedding } from '@/lib/gemini';
+import { buildReviewEmbeddingText, getEmbedding } from '@/lib/gemini';
+import { syncPlaceEmbedding } from '@/lib/place-embedding';
 
 export async function POST(request: NextRequest) {
   const forwardedFor = request.headers.get('x-forwarded-for');
@@ -60,13 +61,16 @@ export async function POST(request: NextRequest) {
       try {
         const { data: place } = await supabase
           .from('places')
-          .select('name')
+          .select('name, tags')
           .eq('id', place_id)
           .single();
 
         const placeName = place?.name || 'Local Spot';
-        const dishesText = dishesArray.join(', ');
-        const embedText = `Place: ${placeName}. Must-try items: ${dishesText || 'N/A'}. Price: ${price_paid ? '₹' + price_paid : 'N/A'}. Patrons Review: ${content}`;
+        const embedText = buildReviewEmbeddingText(
+          placeName,
+          { content, must_try_dishes: dishesArray, price_paid },
+          place?.tags
+        );
 
         const embedResult = await getEmbedding(embedText, 'RETRIEVAL_DOCUMENT');
         embedding = embedResult.embedding;
@@ -96,6 +100,10 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error('[Reviews] Insert error:', error.message);
       return NextResponse.json({ error: 'Failed to submit review' }, { status: 500 });
+    }
+
+    if (isAdmin) {
+      await syncPlaceEmbedding(supabase, place_id);
     }
 
     return NextResponse.json({

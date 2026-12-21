@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
+import { syncPlaceEmbedding } from '@/lib/place-embedding';
 
 function verifyAdmin(request: NextRequest): boolean {
   const token = request.headers.get('x-admin-token') || request.cookies.get('admin_token')?.value;
@@ -82,6 +83,8 @@ export async function POST(request: NextRequest) {
       .from('place_suggestions')
       .update({ status: 'approved', reviewed_at: new Date().toISOString() })
       .eq('id', suggestion_id);
+
+    await syncPlaceEmbedding(supabase, newPlace.id);
 
     return NextResponse.json({ success: true, place: newPlace });
   } catch (err: unknown) {

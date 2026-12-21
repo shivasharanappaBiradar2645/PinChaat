@@ -6,12 +6,23 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Search, Sparkles, Navigation, X, AlertCircle } from 'lucide-react';
 
+const DEFAULT_CRAVINGS = [
+  'Crispy Butter Dosa',
+  'Hot Samosa Chaat',
+  'Midnight Kathi Rolls',
+  'Filter Coffee',
+  'Pani Puri & Papdi',
+];
+
 interface SearchBarProps {
   onSearch: (query: string, mode: 'semantic' | 'keyword') => void;
   onLocateNearMe: () => void;
   isLoading: boolean;
   isLocating: boolean;
   rateLimitWarning?: string | null;
+  suggestions?: string[];
+  query?: string;
+  onQueryChange?: (q: string) => void;
 }
 
 export default function SearchBar({
@@ -20,9 +31,23 @@ export default function SearchBar({
   isLoading,
   isLocating,
   rateLimitWarning,
+  suggestions,
+  query: controlledQuery,
+  onQueryChange,
 }: SearchBarProps) {
-  const [query, setQuery] = useState('');
+  const [internalQuery, setInternalQuery] = useState('');
   const [mode, setMode] = useState<'semantic' | 'keyword'>('semantic');
+
+  const query = controlledQuery !== undefined ? controlledQuery : internalQuery;
+  const setQuery = (next: string) => {
+    if (onQueryChange) {
+      onQueryChange(next);
+    } else {
+      setInternalQuery(next);
+    }
+  };
+
+  const cravingChips = suggestions && suggestions.length > 0 ? suggestions : DEFAULT_CRAVINGS;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,10 +119,10 @@ export default function SearchBar({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={
             mode === 'semantic'
-              ? "Describe your craving (e.g. 'extra crispy masala dosa with spicy podi', 'midnight comfort rolls')..."
-              : "Search place name, dishes, or tags (e.g. 'samosa', 'chaat', 'kathi roll')..."
+              ? "Describe your craving (e.g. 'spicy vada pav', 'budget breakfast')..."
+              : "Search place name, dishes, or tags (e.g. 'samosa', 'mandi', 'thali')..."
           }
-          className="pl-10 pr-24 h-11 text-sm bg-background border-border shadow-xs focus-visible:ring-amber-400"
+          className="pl-10 pr-24 h-11 text-sm bg-card border-border shadow-xs focus-visible:ring-ring"
         />
 
         <div className="absolute right-1.5 flex items-center gap-1">
@@ -115,7 +140,7 @@ export default function SearchBar({
             type="submit"
             size="sm"
             disabled={isLoading || !query.trim()}
-            className="h-8 px-3 text-xs bg-orange-600 hover:bg-orange-700 text-white"
+            className="h-8 px-3 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             {isLoading ? 'Searching...' : 'Search'}
           </Button>
@@ -133,13 +158,7 @@ export default function SearchBar({
       {/* Popular Suggestions Bar */}
       <div className="flex items-center gap-1.5 flex-wrap text-xs text-muted-foreground">
         <span className="font-medium text-foreground/80">Try:</span>
-        {[
-          'Crispy Butter Dosa',
-          'Hot Samosa Chaat',
-          'Midnight Kathi Rolls',
-          'Filter Coffee',
-          'Pani Puri & Papdi',
-        ].map((craving) => (
+        {cravingChips.map((craving) => (
           <Badge
             key={craving}
             variant="secondary"

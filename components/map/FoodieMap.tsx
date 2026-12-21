@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import L from 'leaflet';
+import { LocateFixed } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export interface MapPlace {
   id: string;
@@ -22,6 +24,34 @@ interface FoodieMapProps {
   userLocation?: { lat: number; lng: number } | null;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function createPlaceIcon(isSelected: boolean): L.DivIcon {
+  const markerClasses = isSelected
+    ? 'bg-primary ring-4 ring-primary/30 scale-110'
+    : 'bg-amber-500 hover:bg-primary';
+
+  return L.divIcon({
+    className: 'custom-foodie-pin',
+    html: `
+      <div class="cursor-pointer transition-transform duration-200 hover:scale-110 flex items-center justify-center">
+        <div class="${markerClasses} text-white font-bold text-xs size-8 rounded-full flex items-center justify-center shadow-lg border-2 border-white">
+          📍
+        </div>
+      </div>
+    `,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+  });
+}
+
 export default function FoodieMap({
   places,
   selectedPlaceId,
@@ -31,17 +61,54 @@ export default function FoodieMap({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersGroupRef = useRef<L.FeatureGroup | null>(null);
+  const markersByIdRef = useRef<Map<string, L.Marker>>(new Map());
+  const onSelectPlaceRef = useRef(onSelectPlace);
+  const selectedIdRef = useRef<string | null | undefined>(selectedPlaceId);
+  const needsInitialFitRef = useRef(true);
 
-  // Initialize Map
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    onSelectPlaceRef.current = onSelectPlace;
+  }, [onSelectPlace]);
 
-    const initialLat = places[0]?.latitude || 28.6139;
-    const initialLng = places[0]?.longitude || 77.2090;
+  useEffect(() => {
+    selectedIdRef.current = selectedPlaceId;
+  }, [selectedPlaceId]);
 
-    const map = L.map(mapContainerRef.current, {
+  const fitMapToMarkers = useCallback(() => {
+    const map = mapInstanceRef.current;
+    const markersGroup = markersGroupRef.current;
+    const container = mapContainerRef.current;
+    if (!map || !markersGroup || !container) return;
+    if (container.clientWidth === 0 || container.clientHeight === 0) {
+      needsInitialFitRef.current = true;
+      return;
+    }
+
+    const layers = markersGroup.getLayers();
+    if (layers.length === 0) return;
+
+    if (layers.length === 1) {
+      const layer = layers[0];
+      if (layer instanceof L.Marker) {
+        map.setView(layer.getLatLng(), 15, { animate: false });
+      }
+    } else {
+      map.fitBounds(markersGroup.getBounds().pad(0.16), { maxZoom: 15, animate: false });
+    }
+    needsInitialFitRef.current = false;
+  }, []);
+
+  // Initialize Map & watch container visibility/resizes (crucial for mobile list <-> map toggle)
+  useEffect(() => {
+    const container = mapContainerRef.current;
+    if (!container || mapInstanceRef.current) return;
+
+    const initialLat = places[0]?.latitude || 15.2993;
+    const initialLng = places[0]?.longitude || 74.124;
+
+    const map = L.map(container, {
       center: [initialLat, initialLng],
-      zoom: 13,
+      zoom: 12,
       zoomControl: true,
       attributionControl: false,
     });
@@ -55,21 +122,53 @@ export default function FoodieMap({
     markersGroupRef.current = L.featureGroup().addTo(map);
     mapInstanceRef.current = map;
 
+    let wasHidden = container.clientWidth === 0 || container.clientHeight === 0;
+
+    const handleResize = () => {
+      const isVisible = container.clientWidth > 0 && container.clientHeight > 0;
+      if (!isVisible) {
+        wasHidden = true;
+        return;
+      }
+
+      map.invalidateSize({ animate: false });
+      if (wasHidden || needsInitialFitRef.current) {
+        wasHidden = false;
+        requestAnimationFrame(() => {
+          map.invalidateSize({ animate: false });
+          fitMapToMarkers();
+        });
+      }
+    };
+
+    const observer = new ResizeObserver(handleResize);
+    observer.observe(container);
+    window.addEventListener('resize', handleResize);
+
+    // Ensure initial sizing after mount
+    requestAnimationFrame(handleResize);
+    const markersMap = markersByIdRef.current;
+
     return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', handleResize);
       map.remove();
       mapInstanceRef.current = null;
+      markersGroupRef.current = null;
+      markersMap.clear();
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitMapToMarkers]);
 
-  // Update Markers
+  // Rebuild Markers only when places or userLocation changes
   useEffect(() => {
     const map = mapInstanceRef.current;
     const markersGroup = markersGroupRef.current;
     if (!map || !markersGroup) return;
 
     markersGroup.clearLayers();
+    markersByIdRef.current.clear();
 
-    // User location marker
     if (userLocation) {
       const userIcon = L.divIcon({
         className: 'user-location-marker',
@@ -88,53 +187,77 @@ export default function FoodieMap({
         .addTo(markersGroup);
     }
 
-    // Place Markers
     places.forEach((place) => {
-      const isSelected = place.id === selectedPlaceId;
-      const markerColor = isSelected ? 'bg-orange-600 ring-4 ring-orange-200' : 'bg-amber-500 hover:bg-orange-600';
-
-      const customIcon = L.divIcon({
-        className: 'custom-foodie-pin',
-        html: `
-          <div class="cursor-pointer transition-transform duration-200 hover:scale-110 flex items-center justify-center">
-            <div class="${markerColor} text-white font-bold text-xs size-7 rounded-full flex items-center justify-center shadow-lg border-2 border-white">
-              📍
-            </div>
-          </div>
-        `,
-        iconSize: [32, 32],
-        iconAnchor: [16, 16],
+      const isSelected = place.id === selectedIdRef.current;
+      const marker = L.marker([place.latitude, place.longitude], {
+        icon: createPlaceIcon(isSelected),
+        zIndexOffset: isSelected ? 500 : 0,
       });
 
-      const marker = L.marker([place.latitude, place.longitude], { icon: customIcon });
+      const safeName = escapeHtml(place.name);
+      const safeAddress = escapeHtml(place.address || 'Address not listed');
+      const safeSummary = place.summary ? escapeHtml(place.summary.slice(0, 90)) : '';
+      const safeUrl = place.google_maps_url ? escapeHtml(place.google_maps_url) : '';
 
       const popupContent = `
-        <div style="font-family: sans-serif; min-width: 180px; padding: 4px;">
-          <h4 style="margin: 0 0 4px 0; font-size: 14px; font-weight: bold; color: #1e293b;">${place.name}</h4>
-          <p style="margin: 0 0 6px 0; font-size: 11px; color: #64748b;">${place.address || 'Address not listed'}</p>
-          ${place.summary ? `<p style="margin: 0 0 6px 0; font-size: 11px; line-height: 1.3; color: #334155;">${place.summary.slice(0, 90)}...</p>` : ''}
-          ${place.google_maps_url ? `<a href="${place.google_maps_url}" target="_blank" rel="noopener noreferrer" style="display: inline-block; font-size: 11px; color: #f97316; font-weight: 600; text-decoration: underline;">Open in Google Maps ↗</a>` : ''}
+        <div style="min-width: 185px; padding: 2px;">
+          <h4 style="margin: 0 0 3px 0; font-size: 13px; font-weight: 700;">${safeName}</h4>
+          <p style="margin: 0 0 6px 0; font-size: 11px; opacity: 0.72;">${safeAddress}</p>
+          ${safeSummary ? `<p style="margin: 0 0 6px 0; font-size: 11px; line-height: 1.35;">${safeSummary}...</p>` : ''}
+          ${safeUrl ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; font-size: 11px; color: #c2410c; font-weight: 600; text-decoration: underline;">Open in Google Maps ↗</a>` : ''}
         </div>
       `;
 
       marker.bindPopup(popupContent);
 
       marker.on('click', () => {
-        onSelectPlace?.(place);
+        // On mobile, the bottom Drawer shows full details so avoid popup overlapping it
+        if (window.innerWidth < 1024) {
+          marker.closePopup();
+        }
+        onSelectPlaceRef.current?.(place);
       });
 
       marker.addTo(markersGroup);
+      markersByIdRef.current.set(place.id, marker);
     });
 
-    // Fit bounds if markers exist
-    if (markersGroup.getLayers().length > 0) {
-      map.fitBounds(markersGroup.getBounds().pad(0.15), { maxZoom: 15 });
-    }
-  }, [places, selectedPlaceId, userLocation, onSelectPlace]);
+    fitMapToMarkers();
+  }, [places, userLocation, fitMapToMarkers]);
+
+  // Update active marker highlight and gently pan without resetting user zoom
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const container = mapContainerRef.current;
+    if (!map || !container) return;
+
+    markersByIdRef.current.forEach((marker, id) => {
+      const isSelected = id === selectedPlaceId;
+      marker.setIcon(createPlaceIcon(isSelected));
+      marker.setZIndexOffset(isSelected ? 500 : 0);
+
+      if (isSelected && container.clientWidth > 0 && container.clientHeight > 0) {
+        map.panTo(marker.getLatLng(), { animate: true });
+      }
+    });
+  }, [selectedPlaceId]);
 
   return (
-    <div className="relative w-full h-full min-h-[350px] rounded-xl overflow-hidden border border-border shadow-xs">
-      <div ref={mapContainerRef} className="w-full h-full" style={{ minHeight: '380px' }} />
+    <div className="relative isolate z-0 w-full h-full min-h-[380px] rounded-xl overflow-hidden border border-border bg-muted shadow-sm">
+      <div ref={mapContainerRef} className="w-full h-full min-h-[380px]" />
+
+      {places.length > 0 && (
+        <Button
+          type="button"
+          size="xs"
+          variant="secondary"
+          onClick={fitMapToMarkers}
+          className="absolute top-2.5 right-2.5 z-[450] bg-card/95 backdrop-blur-sm border border-border shadow-md text-[11px] gap-1"
+        >
+          <LocateFixed className="size-3.5 text-primary" />
+          <span>Fit All</span>
+        </Button>
+      )}
     </div>
   );
 }
